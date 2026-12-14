@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "电影搜索、详情与浏览记录"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "发现电影，保存每一次好奇"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "ArkMovie"
+    }
+  ]
+}

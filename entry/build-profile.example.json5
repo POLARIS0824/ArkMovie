@@ -1,0 +1,40 @@
+{
+  "apiType": "stageMode",
+  "buildOption": {
+    "resOptions": {
+      "copyCodeResource": {
+        "enable": false
+      }
+    },
+    "arkOptions": {
+      "buildProfileFields": {
+        // Copy this file to build-profile.json5 and put your own activated OMDb key here.
+        // Apply and activate a personal key at https://www.omdbapi.com/apikey.aspx.
+        "OMDB_API_KEY": "YOUR_OMDB_API_KEY"
+      }
+    }
+  },
+  "buildOptionSet": [
+    {
+      "name": "release",
+      "arkOptions": {
+        "obfuscation": {
+          "ruleOptions": {
+            "enable": false,
+            "files": [
+              "./obfuscation-rules.txt"
+            ]
+          }
+        }
+      }
+    },
+  ],
+  "targets": [
+    {
+      "name": "default"
+    },
+    {
+      "name": "ohosTest",
+    }
+  ]
+}
