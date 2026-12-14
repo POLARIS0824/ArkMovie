@@ -1,5 +1,6 @@
 import BuildProfile from 'BuildProfile';
 import { MovieTheme } from '../common/MovieTheme';
+import { WindowInsets } from '../common/WindowInsets';
 import { MovieCard } from '../components/MovieCard';
 import { StatePanel } from '../components/StatePanel';
 import { OmdbClient } from '../data/OmdbClient';
@@ -20,12 +21,34 @@ import { SearchViewModel } from '../viewmodel/SearchViewModel';
 export struct SearchPage {
   @Param vm: SearchViewModel = new SearchViewModel(new OmdbClient(BuildProfile.OMDB_API_KEY));
   @Event onMovieClick: (movie: MovieSummary) => void = (_: MovieSummary) => {};
+  @Local private topInset: number = 0;
   private scroller: Scroller = new Scroller();
+
+  aboutToAppear(): void {
+    this.topInset = this.getUIContext().px2vp(WindowInsets.topPx);
+  }
 
   private submit(keyword: string): void {
     this.getUIContext().getFocusController().clearFocus();
     this.vm.search(keyword);
     this.scroller.scrollEdge(Edge.Top);
+  }
+
+  // Sticky group header: the only part that stays pinned while the list scrolls.
+  @Builder
+  searchBar() {
+    Column() {
+      Search({ value: this.vm.input, placeholder: '电影名称，试试 Batman' })
+        .searchButton('搜索', { autoDisable: false, fontColor: MovieTheme.accent, fontSize: 15 })
+        .searchIcon({ color: MovieTheme.secondary, size: 18 })
+        .fontColor(MovieTheme.text).placeholderColor(MovieTheme.secondary).textFont({ size: 16 })
+        .backgroundColor(MovieTheme.elevated).height(44).borderRadius(12)
+        .onChange((value: string) => { this.vm.input = value; })
+        .onSubmit(() => this.submit(this.vm.input)).id('movie-search')
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: this.topInset + 12, bottom: 12 })
+    .backgroundColor(MovieTheme.background)
   }
 
   @Builder
@@ -58,7 +81,9 @@ export struct SearchPage {
       }.width('100%').backgroundColor(MovieTheme.surface).borderRadius(16).clip(true)
       Text('支持英文片名。点击上方片名，开始探索。')
         .fontSize(12).lineHeight(19).fontColor(MovieTheme.secondary).width('100%').padding({ left: 3, right: 3 })
-    }.width('100%').margin({ top: 28 })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 8 })
   }
 
   @Builder
@@ -69,7 +94,20 @@ export struct SearchPage {
           .backgroundColor(MovieTheme.surface).borderRadius(9).height(30)
           .padding({ left: 11, right: 11 }).onClick(() => this.submit(keyword))
       }, (keyword: string) => keyword)
-    }.width('100%').margin({ top: 12, bottom: 22 })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 4, bottom: 14 })
+  }
+
+  @Builder
+  resultsHeader() {
+    Row() {
+      Text('搜索结果').fontSize(19).fontWeight(FontWeight.Bold).fontColor(MovieTheme.text)
+      Blank()
+      Text(this.vm.loadedSummary).fontSize(11).fontColor(MovieTheme.secondary)
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, bottom: 12 })
   }
 
   @Builder
@@ -93,68 +131,71 @@ export struct SearchPage {
         Text(this.vm.pageDoneHint)
           .fontSize(12).fontColor(MovieTheme.secondary).textAlign(TextAlign.Center)
       }
-    }.width('100%').padding({ top: 18, bottom: 24 })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 18, bottom: 24 })
   }
 
-  @Builder
-  results() {
-    Row() {
-      Text('搜索结果').fontSize(19).fontWeight(FontWeight.Bold).fontColor(MovieTheme.text)
-      Blank()
-      Text(this.vm.loadedSummary).fontSize(11).fontColor(MovieTheme.secondary)
-    }.width('100%').margin({ bottom: 12 })
+  build() {
     List({ space: 0, scroller: this.scroller }) {
-      Repeat<MovieSummary>(this.vm.resultMovies)
-        .each((item: RepeatItem<MovieSummary>) => {
+      ListItemGroup({ header: this.searchBar() }) {
+        if (this.vm.state instanceof SearchIdle) {
           ListItem() {
-            MovieCard({ movie: item.item, scope: 'search', first: item.index === 0,
-              last: item.index === this.vm.resultMovies.length - 1, onOpen: this.onMovieClick })
+            this.suggestions()
           }
-        })
-        .key((movie: MovieSummary) => movie.imdbID)
-        .virtualScroll()
-      ListItem() { this.footer() }
-    }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
+        } else {
+          ListItem() {
+            this.quickSearch()
+          }
+          if (this.vm.state instanceof SearchLoading) {
+            ListItem() {
+              Column() {
+                StatePanel({ title: '正在搜索电影', message: '稍等片刻，精彩即将呈现', loading: true })
+              }.width('100%').height(420)
+            }
+          } else if (this.vm.state instanceof SearchFailed) {
+            ListItem() {
+              Column() {
+                StatePanel({ title: '暂时无法搜索', message: this.vm.state.message, actionText: '重试',
+                  onAction: () => this.submit(this.vm.keyword) })
+              }.width('100%').height(420)
+            }
+          } else if (this.vm.state instanceof SearchEmpty) {
+            ListItem() {
+              Column() {
+                StatePanel({ title: '没有找到相关电影', message: '试试英文片名，或换一个更简短的关键词。' })
+              }.width('100%').height(420)
+            }
+          } else if (this.vm.state instanceof SearchReady) {
+            ListItem() {
+              this.resultsHeader()
+            }
+            Repeat<MovieSummary>(this.vm.resultMovies)
+              .each((item: RepeatItem<MovieSummary>) => {
+                ListItem() {
+                  MovieCard({ movie: item.item, scope: 'search', first: item.index === 0,
+                    last: item.index === this.vm.resultMovies.length - 1, onOpen: this.onMovieClick })
+                }.padding({ left: 20, right: 20 })
+              })
+              .key((movie: MovieSummary) => movie.imdbID)
+              .virtualScroll()
+            ListItem() {
+              this.footer()
+            }
+          }
+        }
+      }
+    }
+    .width('100%').height('100%')
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
+    .backgroundColor(MovieTheme.background)
+    .scrollBar(BarState.Off)
+    .sticky(StickyStyle.Header)
     .onReachEnd(() => {
       if (this.vm.pageState instanceof PageIdle) {
         this.vm.loadMore();
       }
     })
     .id('search-results')
-  }
-
-  build() {
-    Column() {
-      Row({ space: 6 }) {
-        Image($r('app.media.movie_mark')).width(19).height(19).borderRadius(5)
-        Text('ArkMovie').fontSize(13).fontWeight(FontWeight.Medium).fontColor(MovieTheme.secondary)
-      }.width('100%').margin({ bottom: 6 })
-      Text('搜索').fontSize(34).fontWeight(FontWeight.Bold).fontColor(MovieTheme.text)
-        .width('100%').margin({ bottom: 18 })
-      Search({ value: this.vm.input, placeholder: '电影名称，试试 Batman' })
-        .searchButton('搜索', { autoDisable: false, fontColor: MovieTheme.accent, fontSize: 15 })
-        .searchIcon({ color: MovieTheme.secondary, size: 18 })
-        .fontColor(MovieTheme.text).placeholderColor(MovieTheme.secondary).textFont({ size: 16 })
-        .backgroundColor(MovieTheme.elevated).height(44).borderRadius(12)
-        .onChange((value: string) => { this.vm.input = value; })
-        .onSubmit(() => this.submit(this.vm.input)).id('movie-search')
-      if (this.vm.state instanceof SearchIdle) {
-        this.suggestions()
-        Blank()
-      } else {
-        this.quickSearch()
-        if (this.vm.state instanceof SearchLoading) {
-          StatePanel({ title: '正在搜索电影', message: '稍等片刻，精彩即将呈现', loading: true }).layoutWeight(1)
-        } else if (this.vm.state instanceof SearchFailed) {
-          StatePanel({ title: '暂时无法搜索', message: this.vm.state.message, actionText: '重试',
-            onAction: () => this.submit(this.vm.keyword) }).layoutWeight(1)
-        } else if (this.vm.state instanceof SearchEmpty) {
-          StatePanel({ title: '没有找到相关电影', message: '试试英文片名，或换一个更简短的关键词。' }).layoutWeight(1)
-        } else if (this.vm.state instanceof SearchReady) {
-          this.results()
-        }
-      }
-    }.width('100%').height('100%').padding({ left: 20, right: 20, top: 15 })
-    .backgroundColor(MovieTheme.background)
   }
 }

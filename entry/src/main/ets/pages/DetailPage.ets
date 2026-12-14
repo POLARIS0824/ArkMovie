@@ -1,5 +1,6 @@
 import BuildProfile from 'BuildProfile';
 import { MovieTheme } from '../common/MovieTheme';
+import { WindowInsets } from '../common/WindowInsets';
 import { StatePanel } from '../components/StatePanel';
 import { OmdbClient } from '../data/OmdbClient';
 import { MovieDetail, MovieRating, MovieSummary } from '../model/MovieModels';
@@ -12,9 +13,11 @@ export struct DetailPage {
   @Param scope: string = 'search';
   @Local vm: DetailViewModel = new DetailViewModel(new OmdbClient(BuildProfile.OMDB_API_KEY));
   @Local expandedPlot: boolean = false;
+  @Local private topInset: number = 0;
   @Event onBack: () => void = () => {};
 
   aboutToAppear(): void {
+    this.topInset = this.getUIContext().px2vp(WindowInsets.topPx);
     this.vm.load(this.movie.imdbID);
   }
 
@@ -146,7 +149,8 @@ export struct DetailPage {
             .padding({ left: 0, right: 12 }).onClick(() => this.onBack()).id('detail-back')
             .accessibilityText('返回' + this.backTitle)
           Blank()
-        }.width('100%').padding({ left: 12, right: 20 })
+        }.width('100%').padding({ left: 12, right: 20, top: this.topInset + 4 })
+          .backgroundColor(MovieTheme.background)
         Scroll() {
           Column({ space: 25 }) {
             this.hero()
@@ -170,6 +174,7 @@ export struct DetailPage {
           }.width('100%').padding({ left: 20, right: 20, bottom: 26 })
         }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
       }.width('100%').height('100%').backgroundColor(MovieTheme.background)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
     }.hideTitleBar(true).backgroundColor(MovieTheme.background)
   }
 }
