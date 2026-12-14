@@ -15,6 +15,22 @@
 
 ---
 
+## 📸 界面预览
+
+以下画面截自模拟器
+
+![操作演示](docs/screenshots/demo.gif)
+
+| 首页 | 搜索结果 | 搜索结果下滑 |
+| --- | --- | --- |
+| ![首页](docs/screenshots/01-home.jpg) | ![搜索结果](docs/screenshots/02-search.jpg) | ![搜索结果下滑](docs/screenshots/05-search-scrolled.jpg) |
+
+| 详情 | 详情下滑 | 浏览记录 |
+| --- | --- | --- |
+| ![详情](docs/screenshots/03-detail.jpg) | ![详情下滑](docs/screenshots/04-detail-scrolled.jpg) | ![浏览记录](docs/screenshots/06-history.jpg) |
+
+---
+
 ## 🏗️ 项目结构
 
 ```text
@@ -36,6 +52,8 @@ ArkMovie/
 │       │   └── module.json5           # 模块配置
 │       ├── test/                      # 本地单元测试（LocalUnit.test.ets）
 │       └── ohosTest/                  # 仪器化测试（Ability.test.ets）
+├── docs/
+│   └── screenshots/                   # README 用的界面截图与演示 GIF
 ├── tests/
 │   └── run-tests.cjs                  # 自动化测试运行脚本
 ├── build-profile.json5                # 工程构建配置
