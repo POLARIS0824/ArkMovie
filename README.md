@@ -63,6 +63,20 @@ ArkMovie/
 
 ---
 
+## 📦 Release 安装说明
+
+> [!IMPORTANT]
+> **当前 Release 安装包未签名，仅支持在模拟器上运行。**
+>
+> 受 HarmonyOS 应用签名机制限制，真机安装必须绑定目标设备的 UDID 并使用华为开发者证书签名，因此仓库 Releases 中提供的 `entry-default-unsigned.hap` 无法直接安装到真机。
+
+- **模拟器安装**：启动 HarmonyOS 模拟器后，在终端执行：
+  ```bash
+  hdc install entry-default-unsigned.hap
+  ```
+
+---
+
 ## 🚀 快速开始
 
 ### 1. 配置 OMDb API Key
