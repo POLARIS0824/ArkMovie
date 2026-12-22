@@ -30,6 +30,8 @@ struct Index {
 
   aboutToAppear(): void {
     this.prepareHistory();
+    this.searchPaths.pushPath({ name: 'searchHome' });
+    this.historyPaths.pushPath({ name: 'historyHome' });
   }
 
   aboutToDisappear(): void {
@@ -57,7 +59,7 @@ struct Index {
       this.getUIContext().getPromptAction().showToast({ message: '本次浏览记录保存失败，请检查设备存储。' });
     });
     this.getUIContext().animateTo({ duration: 320, curve: Curve.EaseInOut }, () => {
-      (fromHistory ? this.historyPaths : this.searchPaths).pushPathByName('detail', movie, false);
+      (fromHistory ? this.historyPaths : this.searchPaths).pushPath({ name: 'detail', param: movie }, false);
     });
   }
 
@@ -168,7 +170,14 @@ struct Index {
 
   @Builder
   searchDestination(name: string, param: Object) {
-    if (name === 'detail') {
+    if (name === 'searchHome') {
+      NavDestination() {
+        SearchPage({ vm: this.searchVm, wide: this.isWide,
+          onMovieClick: (movie: MovieSummary) => this.openMovie(movie, false) })
+      }
+      .hideTitleBar(true).backgroundColor(MovieTheme.background)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    } else if (name === 'detail') {
       DetailPage({ movie: param as MovieSummary, backTitle: '搜索', scope: 'search', wide: this.isWide,
         onBack: () => { this.closeMovie(this.searchPaths); } })
     }
@@ -176,7 +185,15 @@ struct Index {
 
   @Builder
   historyDestination(name: string, param: Object) {
-    if (name === 'detail') {
+    if (name === 'historyHome') {
+      NavDestination() {
+        HistoryPage({ vm: this.historyVm, wide: this.isWide,
+          onMovieClick: (movie: MovieSummary) => this.openMovie(movie, true),
+          onGoSearch: () => { this.selectTab(0); } })
+      }
+      .hideTitleBar(true).backgroundColor(MovieTheme.background)
+        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    } else if (name === 'detail') {
       DetailPage({ movie: param as MovieSummary, backTitle: '浏览记录', scope: 'history', wide: this.isWide,
         onBack: () => { this.closeMovie(this.historyPaths); } })
     }
@@ -200,8 +217,6 @@ struct Index {
         TabContent() {
           Column() {
             Navigation(this.searchPaths) {
-              SearchPage({ vm: this.searchVm, wide: this.isWide,
-                onMovieClick: (movie: MovieSummary) => this.openMovie(movie, false) })
             }
             .navDestination(this.searchDestination)
             .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true)
@@ -213,9 +228,6 @@ struct Index {
         TabContent() {
           Column() {
             Navigation(this.historyPaths) {
-              HistoryPage({ vm: this.historyVm, wide: this.isWide,
-                onMovieClick: (movie: MovieSummary) => this.openMovie(movie, true),
-                onGoSearch: () => { this.selectTab(0); } })
             }
             .navDestination(this.historyDestination)
             .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true)

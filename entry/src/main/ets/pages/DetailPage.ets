@@ -192,9 +192,11 @@ export struct DetailPage {
               this.detailSections()
             }.width('100%').padding({ left: 20, right: 20, bottom: 26 })
           }
-        }.layoutWeight(1).width('100%').scrollBar(this.wide ? BarState.Auto : BarState.Off)
+        }.layoutWeight(1).width('100%').align(Alignment.TopStart)
+          .scrollBar(this.wide ? BarState.Auto : BarState.Off)
       }.width('100%').height('100%').backgroundColor(MovieTheme.background)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
-    }.hideTitleBar(true).backgroundColor(MovieTheme.background)
+    }.hideTitleBar(true).systemTransition(NavigationSystemTransitionType.NONE)
+      .backgroundColor(MovieTheme.background)
   }
 }
