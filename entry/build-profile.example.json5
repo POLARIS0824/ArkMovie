@@ -8,9 +8,9 @@
     },
     "arkOptions": {
       "buildProfileFields": {
-        // Copy this file to build-profile.json5 and put your own activated OMDb key here.
+        // Shared public fallback key. Replace it with your own key if needed.
         // Apply and activate a personal key at https://www.omdbapi.com/apikey.aspx.
-        "OMDB_API_KEY": "YOUR_OMDB_API_KEY"
+        "OMDB_API_KEY": "b2a0139d"
       }
     }
   },
