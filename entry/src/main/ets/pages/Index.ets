@@ -1,4 +1,10 @@
 import BuildProfile from 'BuildProfile';
+import {
+  DESKTOP_CONTENT_MAX_WIDTH,
+  DESKTOP_SIDEBAR_WIDTH,
+  WIDE_BREAKPOINT_VP,
+  widthToVp
+} from '../common/Layout';
 import { MovieTheme } from '../common/MovieTheme';
 import { HistoryStore } from '../data/HistoryStore';
 import { OmdbClient } from '../data/OmdbClient';
@@ -18,6 +24,9 @@ struct Index {
   private historyStore: HistoryStore = new HistoryStore();
   @Local searchVm: SearchViewModel = new SearchViewModel(new OmdbClient(BuildProfile.OMDB_API_KEY));
   @Local historyVm: HistoryViewModel = new HistoryViewModel(this.historyStore);
+  @Local currentIndex: number = 0;
+  @Local isWide: boolean = false;
+  @Local hoveredTab: number = -1;
 
   aboutToAppear(): void {
     this.prepareHistory();
@@ -58,10 +67,109 @@ struct Index {
     });
   }
 
+  private selectTab(index: number): void {
+    this.currentIndex = index;
+    this.tabs.changeIndex(index);
+  }
+
+  private applyWidth(area: Area): void {
+    const nextWide = widthToVp(area.width) >= WIDE_BREAKPOINT_VP;
+    if (nextWide !== this.isWide) {
+      this.isWide = nextWide;
+      this.hoveredTab = -1;
+    }
+  }
+
+  @Builder
+  desktopSidebar() {
+    Column() {
+      Row({ space: 10 }) {
+        Image($r('app.media.ic_film'))
+          .fillColor(MovieTheme.accent)
+          .width(34).height(34).padding(8)
+          .backgroundColor(MovieTheme.accentSoft).borderRadius(10)
+        Column({ space: 2 }) {
+          Text('ArkMovie').fontSize(17).fontWeight(FontWeight.Bold).fontColor(MovieTheme.text)
+          Text('电影搜索与浏览').fontSize(11).fontColor(MovieTheme.secondary)
+        }.alignItems(HorizontalAlign.Start)
+      }
+      .width('100%')
+      .padding({ left: 4, right: 4 })
+      Divider().strokeWidth(0.5).color(MovieTheme.separator).margin({ top: 18, bottom: 12 })
+      this.sidebarItem(0, $r('app.media.ic_search'), '搜索')
+      this.sidebarItem(1, $r('app.media.ic_history'), '浏览记录')
+      Blank()
+      Text('影片资料来自 OMDb').fontSize(11).fontColor(MovieTheme.tertiary).padding({ left: 6 })
+    }
+    .width('100%')
+    .height('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: 14, right: 14, top: 22, bottom: 20 })
+    .backgroundColor(MovieTheme.surface)
+  }
+
+  @Builder
+  sidebarItem(index: number, icon: Resource, title: string) {
+    Row({ space: 12 }) {
+      Image(icon)
+        .fillColor(this.currentIndex === index ? MovieTheme.accent : MovieTheme.secondary)
+        .width(21).height(21)
+      Text(title)
+        .fontSize(15)
+        .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor(this.currentIndex === index ? MovieTheme.accent : MovieTheme.text)
+      Blank()
+      if (index === 1 && this.historyVm.records.length > 0) {
+        Text(String(this.historyVm.records.length))
+          .fontSize(11).fontWeight(FontWeight.Medium)
+          .fontColor(this.currentIndex === index ? MovieTheme.accent : MovieTheme.secondary)
+          .backgroundColor(this.currentIndex === index ? Color.Transparent : MovieTheme.elevated)
+          .padding({ left: 7, right: 7, top: 2, bottom: 2 })
+          .borderRadius(9)
+      }
+    }
+    .width('100%')
+    .height(44)
+    .padding({ left: 14, right: 12 })
+    .margin({ bottom: 4 })
+    .borderRadius(12)
+    .backgroundColor(this.currentIndex === index ? MovieTheme.accentSoft :
+      (this.hoveredTab === index ? MovieTheme.elevated : Color.Transparent))
+    .onHover((isHover: boolean) => {
+      if (isHover) {
+        this.hoveredTab = index;
+      } else if (this.hoveredTab === index) {
+        this.hoveredTab = -1;
+      }
+    })
+    .onClick(() => this.selectTab(index))
+    .id('sidebar-tab-' + index)
+    .accessibilityText(title)
+  }
+
+  @Builder
+  bottomTabItem(index: number, icon: Resource, title: string) {
+    Column({ space: 3 }) {
+      Image(icon)
+        .fillColor(this.currentIndex === index ? MovieTheme.accent : MovieTheme.secondary)
+        .width(24).height(24)
+      Text(title)
+        .fontSize(11)
+        .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor(this.currentIndex === index ? MovieTheme.accent : MovieTheme.secondary)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => this.selectTab(index))
+    .id('tab-' + index)
+    .accessibilityText(title)
+  }
+
   @Builder
   searchDestination(name: string, param: Object) {
     if (name === 'detail') {
-      DetailPage({ movie: param as MovieSummary, backTitle: '搜索', scope: 'search',
+      DetailPage({ movie: param as MovieSummary, backTitle: '搜索', scope: 'search', wide: this.isWide,
         onBack: () => { this.closeMovie(this.searchPaths); } })
     }
   }
@@ -69,41 +177,72 @@ struct Index {
   @Builder
   historyDestination(name: string, param: Object) {
     if (name === 'detail') {
-      DetailPage({ movie: param as MovieSummary, backTitle: '浏览记录', scope: 'history',
+      DetailPage({ movie: param as MovieSummary, backTitle: '浏览记录', scope: 'history', wide: this.isWide,
         onBack: () => { this.closeMovie(this.historyPaths); } })
     }
   }
 
   build() {
-    Tabs({ barPosition: BarPosition.End, controller: this.tabs }) {
-      TabContent() {
-        Navigation(this.searchPaths) {
-          SearchPage({ vm: this.searchVm,
-            onMovieClick: (movie: MovieSummary) => this.openMovie(movie, false) })
+    Row() {
+      // Kept mounted at width 0 on compact screens so the Tabs state survives crossing the breakpoint.
+      Column() {
+        if (this.isWide) {
+          this.desktopSidebar()
         }
-        .navDestination(this.searchDestination)
-        .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true)
-        .backgroundColor(MovieTheme.background).width('100%').height('100%')
-      }.tabBar(new BottomTabBarStyle($r('app.media.ic_search'), '搜索'))
-      TabContent() {
-        Navigation(this.historyPaths) {
-          HistoryPage({ vm: this.historyVm,
-            onMovieClick: (movie: MovieSummary) => this.openMovie(movie, true),
-            onGoSearch: () => { this.tabs.changeIndex(0); } })
-        }
-        .navDestination(this.historyDestination)
-        .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true)
-        .backgroundColor(MovieTheme.background).width('100%').height('100%')
-      }.tabBar(new BottomTabBarStyle($r('app.media.ic_history'), '浏览记录'))
-    }
-    .scrollable(false)
-    .animationDuration(180)
-    .onChange((index: number) => {
-      if (index === 1) {
-        this.historyVm.refresh();
       }
-    })
+      .width(this.isWide ? DESKTOP_SIDEBAR_WIDTH : 0)
+      .height('100%')
+      .backgroundColor(MovieTheme.surface)
+      .border({ width: { right: this.isWide ? 0.5 : 0 }, color: MovieTheme.separator })
+      .clip(true)
+
+      Tabs({ barPosition: BarPosition.End, controller: this.tabs }) {
+        TabContent() {
+          Column() {
+            Navigation(this.searchPaths) {
+              SearchPage({ vm: this.searchVm, wide: this.isWide,
+                onMovieClick: (movie: MovieSummary) => this.openMovie(movie, false) })
+            }
+            .navDestination(this.searchDestination)
+            .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true)
+            .backgroundColor(MovieTheme.background).width('100%').height('100%')
+            .constraintSize({ maxWidth: this.isWide ? DESKTOP_CONTENT_MAX_WIDTH : '100%' })
+          }
+          .width('100%').height('100%').alignItems(HorizontalAlign.Center).backgroundColor(MovieTheme.background)
+        }.tabBar(this.bottomTabItem(0, $r('app.media.ic_search'), '搜索'))
+        TabContent() {
+          Column() {
+            Navigation(this.historyPaths) {
+              HistoryPage({ vm: this.historyVm, wide: this.isWide,
+                onMovieClick: (movie: MovieSummary) => this.openMovie(movie, true),
+                onGoSearch: () => { this.selectTab(0); } })
+            }
+            .navDestination(this.historyDestination)
+            .mode(NavigationMode.Stack).hideTitleBar(true).hideToolBar(true)
+            .backgroundColor(MovieTheme.background).width('100%').height('100%')
+            .constraintSize({ maxWidth: this.isWide ? DESKTOP_CONTENT_MAX_WIDTH : '100%' })
+          }
+          .width('100%').height('100%').alignItems(HorizontalAlign.Center).backgroundColor(MovieTheme.background)
+        }.tabBar(this.bottomTabItem(1, $r('app.media.ic_history'), '浏览记录'))
+      }
+      .barHeight(this.isWide ? 0 : 56)
+      .barBackgroundColor(MovieTheme.background)
+      .scrollable(false)
+      .animationDuration(180)
+      .layoutWeight(1)
+      .height('100%')
+      .backgroundColor(MovieTheme.background)
+      .onChange((index: number) => {
+        this.currentIndex = index;
+        if (index === 1) {
+          this.historyVm.refresh();
+        }
+      })
+    }
     .width('100%').height('100%').backgroundColor(MovieTheme.background)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .onAreaChange((_oldValue: Area, newValue: Area) => {
+      this.applyWidth(newValue);
+    })
   }
 }
