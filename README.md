@@ -8,6 +8,7 @@
 - 查看海报、评分、剧情和影片资料。相关代码在 `DetailPage` 和 `DetailViewModel`。
 - 在本机保存浏览记录，应用重启后仍可读取。相关代码在 `HistoryPage`、`HistoryViewModel` 和 `HistoryStore`。
 - 适配手机和鸿蒙电脑。窗口宽度低于 840 vp 时显示底部标签栏和单列列表，达到 840 vp 时显示左侧导航、双列搜索结果和双栏详情。相关代码在 `Index` 和 `Layout`。
+- 列表海报与详情海报之间使用共享元素转场，在手机和鸿蒙电脑窗口下都从被点击的卡片平滑过渡到详情位置。相关代码在 `Index`、`DetailPage` 和 `MovieCard`。
 - 跟随系统深色模式。主题定义在 `MovieTheme`，深色资源在 `resources/dark`。
 - 提供本地单元测试、仪器测试和 Node.js 测试脚本。
 
@@ -75,13 +76,27 @@ ArkMovie/
 
 ## Release 安装说明
 
-从 1.1.0 起，Release 中的 `ArkMovie-1.1.0-signed.hap` 使用开发者证书签名，可以直接安装到鸿蒙电脑和鸿蒙真机。连接设备后执行：
+Release 提供两个安装包：
 
-```bash
-hdc install ArkMovie-1.1.0-signed.hap
-```
+- `ArkMovie-1.1.1-signed.hap`：使用开发者调试证书签名，证书绑定了开发设备的 UDID。连接这台已登记的设备后执行：
 
-签名使用的是调试证书，证书绑定了开发设备的 UDID。在其他设备上安装时，需要先在 DevEco Studio 或调试助手中用你自己的证书重新签名。v1.0.0 和 v1.0.1 中的 `entry-default-unsigned.hap` 未签名，仅支持在模拟器上运行。
+  ```bash
+  hdc install ArkMovie-1.1.1-signed.hap
+  ```
+
+  其他设备无法直接安装这个包：鸿蒙会校验证书、包名和 Profile 中的设备 UDID，调试 Profile 只允许已登记设备安装。
+- `ArkMovie-1.1.1-unsigned.hap`：未签名包，供其他设备自行签名安装。在 Windows 上连接设备并开启开发者模式和 USB 调试后，使用 DevEco Studio 或小白调试助手等工具登录自己的华为账号，工具会为该设备生成绑定 UDID 的调试 Profile 并完成签名安装。注意：签名私钥、`.p12` 和 Profile 不要上传到公开仓库。
+
+如果想把应用分发给没有开发环境的用户，可以按场景选择：
+
+| 场景 | 方式 | 用户安装方式 |
+| --- | --- | --- |
+| 少量同学/朋友设备（开发调试） | 把设备 UDID 加入自己的调试 Profile 后重新签名，或让用户用小白调试助手自签 | 通过 `hdc` 或调试助手安装 |
+| 班级/团队内部测试（设备数有限） | 申请发布证书和“指定设备发布”Profile，把设备 UDID 加入白名单 | 通过开发者提供的下载链接/指定设备发布流程安装；版本有效期约 90 天 |
+| 面向公众测试（最多 10000 人） | 在 AppGallery Connect 创建应用并申请发布证书、发布 Profile，使用邀请测试/公开测试 | 用户从华为应用市场测试专区或邀请链接直接安装 |
+| 正式公开发布 | 上架华为应用市场（需要实名认证、应用审核，联网应用通常还需 APP 备案） | 用户在应用市场搜索下载 |
+
+早期 v1.0.0 和 v1.0.1 中的 `entry-default-unsigned.hap` 未签名，仅支持在模拟器上运行。
 
 ## 开始使用
 
@@ -111,6 +126,8 @@ node tests/run-tests.cjs
 ```
 
 仪器化测试位于 `entry/src/ohosTest/ets/test/Ability.test.ets`。推送到 GitHub 后，`.github/workflows/ci.yml` 会在 GitHub Actions 上自动运行 `node tests/run-tests.cjs`。
+
+CI 目前只运行单元测试，不会自动打包或签名。自动打包需要 HarmonyOS 命令行工具和 SDK，以及签名证书/Profile；可以把 DevEco 命令行工具和签名材料配置在自托管的 Windows runner 上，再在 GitHub Actions 中调用 `hvigorw assembleHap` 和签名工具。签名材料应放在 GitHub Secrets 或 runner 本机，不要提交到仓库。
 
 ## 开源协议
 
