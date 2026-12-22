@@ -8,6 +8,8 @@ export struct MovieCard {
   @Param first: boolean = false;
   @Param last: boolean = false;
   @Param scope: string = 'search';
+  @Param standalone: boolean = false;
+  @Local hovered: boolean = false;
   @Event onOpen: (movie: MovieSummary) => void = (_: MovieSummary) => {};
 
   build() {
@@ -36,10 +38,11 @@ export struct MovieCard {
       }
     }
     .width('100%')
-    .backgroundColor(MovieTheme.surface)
-    .borderRadius({ topLeft: this.first ? 16 : 0, topRight: this.first ? 16 : 0,
+    .backgroundColor(this.hovered ? MovieTheme.elevated : MovieTheme.surface)
+    .borderRadius(this.standalone ? 14 : { topLeft: this.first ? 16 : 0, topRight: this.first ? 16 : 0,
       bottomLeft: this.last ? 16 : 0, bottomRight: this.last ? 16 : 0 })
     .clip(true)
+    .onHover((isHover: boolean) => { this.hovered = isHover; })
     .onClick(() => this.onOpen(this.movie))
     .id('movie-' + this.movie.imdbID)
     .accessibilityText(this.movie.title + '，' + this.movie.year + '，' + (this.caption || '查看详情'))

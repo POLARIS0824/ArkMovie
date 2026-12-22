@@ -1,6 +1,7 @@
 import BuildProfile from 'BuildProfile';
 import { MovieTheme } from '../common/MovieTheme';
 import { WindowInsets } from '../common/WindowInsets';
+import { RESULT_COLUMNS } from '../common/Layout';
 import { MovieCard } from '../components/MovieCard';
 import { StatePanel } from '../components/StatePanel';
 import { OmdbClient } from '../data/OmdbClient';
@@ -21,11 +22,21 @@ import { SearchViewModel } from '../viewmodel/SearchViewModel';
 export struct SearchPage {
   @Param vm: SearchViewModel = new SearchViewModel(new OmdbClient(BuildProfile.OMDB_API_KEY));
   @Event onMovieClick: (movie: MovieSummary) => void = (_: MovieSummary) => {};
+  @Param wide: boolean = false;
   @Local private topInset: number = 0;
+  @Local private hoveredKeyword: string = '';
   private scroller: Scroller = new Scroller();
 
   aboutToAppear(): void {
     this.topInset = this.getUIContext().px2vp(WindowInsets.topPx);
+  }
+
+  private chunkMovies(movies: MovieSummary[]): MovieSummary[][] {
+    const rows: MovieSummary[][] = [];
+    for (let i = 0; i < movies.length; i += RESULT_COLUMNS) {
+      rows.push(movies.slice(i, i + RESULT_COLUMNS));
+    }
+    return rows;
   }
 
   private submit(keyword: string): void {
@@ -63,6 +74,14 @@ export struct SearchPage {
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
         Image($r('app.media.ic_chevron')).fillColor(MovieTheme.tertiary).width(16).height(16)
       }.width('100%').padding({ left: 16, right: 14, top: 15, bottom: 15 })
+        .backgroundColor(this.hoveredKeyword === keyword ? MovieTheme.elevated : Color.Transparent)
+        .onHover((isHover: boolean) => {
+          if (isHover) {
+            this.hoveredKeyword = keyword;
+          } else if (this.hoveredKeyword === keyword) {
+            this.hoveredKeyword = '';
+          }
+        })
       if (!last) {
         Divider().strokeWidth(0.5).color(MovieTheme.separator).margin({ left: 71 })
       }
@@ -170,15 +189,38 @@ export struct SearchPage {
             ListItem() {
               this.resultsHeader()
             }
-            Repeat<MovieSummary>(this.vm.resultMovies)
-              .each((item: RepeatItem<MovieSummary>) => {
-                ListItem() {
-                  MovieCard({ movie: item.item, scope: 'search', first: item.index === 0,
-                    last: item.index === this.vm.resultMovies.length - 1, onOpen: this.onMovieClick })
-                }.padding({ left: 20, right: 20 })
-              })
-              .key((movie: MovieSummary) => movie.imdbID)
-              .virtualScroll()
+            if (this.wide) {
+              Repeat<MovieSummary[]>(this.chunkMovies(this.vm.resultMovies))
+                .each((row: RepeatItem<MovieSummary[]>) => {
+                  ListItem() {
+                    Row({ space: 12 }) {
+                      ForEach(row.item, (movie: MovieSummary) => {
+                        Column() {
+                          MovieCard({ movie: movie, scope: 'search', standalone: true, onOpen: this.onMovieClick })
+                        }.layoutWeight(1)
+                      }, (movie: MovieSummary) => movie.imdbID)
+                      if (row.item.length < RESULT_COLUMNS) {
+                        Blank().layoutWeight(1)
+                      }
+                    }
+                    .width('100%')
+                    .padding({ left: 20, right: 20, bottom: 12 })
+                    .alignItems(VerticalAlign.Top)
+                  }
+                })
+                .key((row: MovieSummary[]) => row.map((movie: MovieSummary) => movie.imdbID).join('|'))
+                .virtualScroll()
+            } else {
+              Repeat<MovieSummary>(this.vm.resultMovies)
+                .each((item: RepeatItem<MovieSummary>) => {
+                  ListItem() {
+                    MovieCard({ movie: item.item, scope: 'search', first: item.index === 0,
+                      last: item.index === this.vm.resultMovies.length - 1, onOpen: this.onMovieClick })
+                  }.padding({ left: 20, right: 20 })
+                })
+                .key((movie: MovieSummary) => movie.imdbID)
+                .virtualScroll()
+            }
             ListItem() {
               this.footer()
             }
@@ -189,7 +231,7 @@ export struct SearchPage {
     .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
     .backgroundColor(MovieTheme.background)
-    .scrollBar(BarState.Off)
+    .scrollBar(this.wide ? BarState.Auto : BarState.Off)
     .sticky(StickyStyle.Header)
     .onReachEnd(() => {
       if (this.vm.pageState instanceof PageIdle) {

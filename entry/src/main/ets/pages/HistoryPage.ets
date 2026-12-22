@@ -1,5 +1,6 @@
 import { MovieTheme } from '../common/MovieTheme';
 import { WindowInsets } from '../common/WindowInsets';
+import { RESULT_COLUMNS } from '../common/Layout';
 import { MovieCard } from '../components/MovieCard';
 import { StatePanel } from '../components/StatePanel';
 import { HistoryStore } from '../data/HistoryStore';
@@ -11,10 +12,19 @@ export struct HistoryPage {
   @Param vm: HistoryViewModel = new HistoryViewModel(new HistoryStore());
   @Event onMovieClick: (movie: MovieSummary) => void = (_: MovieSummary) => {};
   @Event onGoSearch: () => void = () => {};
+  @Param wide: boolean = false;
   @Local private topInset: number = 0;
 
   aboutToAppear(): void {
     this.topInset = this.getUIContext().px2vp(WindowInsets.topPx);
+  }
+
+  private chunkRecords(records: HistoryRecord[]): HistoryRecord[][] {
+    const rows: HistoryRecord[][] = [];
+    for (let i = 0; i < records.length; i += RESULT_COLUMNS) {
+      rows.push(records.slice(i, i + RESULT_COLUMNS));
+    }
+    return rows;
   }
 
   private confirmClear(): void {
@@ -84,16 +94,41 @@ export struct HistoryPage {
           ListItem() {
             this.sectionHeader()
           }
-          Repeat<HistoryRecord>(this.vm.records)
-            .each((item: RepeatItem<HistoryRecord>) => {
-              ListItem() {
-                MovieCard({ movie: item.item, caption: formatViewedAt(item.item.viewedAt), scope: 'history',
-                  first: item.index === 0, last: item.index === this.vm.records.length - 1,
-                  onOpen: this.onMovieClick })
-              }.padding({ left: 20, right: 20 })
-            })
-            .key((record: HistoryRecord) => record.imdbID + '-' + record.viewedAt)
-            .virtualScroll()
+          if (this.wide) {
+            Repeat<HistoryRecord[]>(this.chunkRecords(this.vm.records))
+              .each((row: RepeatItem<HistoryRecord[]>) => {
+                ListItem() {
+                  Row({ space: 12 }) {
+                    ForEach(row.item, (record: HistoryRecord) => {
+                      Column() {
+                        MovieCard({ movie: record, caption: formatViewedAt(record.viewedAt), scope: 'history',
+                          standalone: true, onOpen: this.onMovieClick })
+                      }.layoutWeight(1)
+                    }, (record: HistoryRecord) => record.imdbID + '-' + record.viewedAt)
+                    if (row.item.length < RESULT_COLUMNS) {
+                      Blank().layoutWeight(1)
+                    }
+                  }
+                  .width('100%')
+                  .padding({ left: 20, right: 20, bottom: 12 })
+                  .alignItems(VerticalAlign.Top)
+                }
+              })
+              .key((row: HistoryRecord[]) => row.map((record: HistoryRecord) =>
+                record.imdbID + '-' + record.viewedAt).join('|'))
+              .virtualScroll()
+          } else {
+            Repeat<HistoryRecord>(this.vm.records)
+              .each((item: RepeatItem<HistoryRecord>) => {
+                ListItem() {
+                  MovieCard({ movie: item.item, caption: formatViewedAt(item.item.viewedAt), scope: 'history',
+                    first: item.index === 0, last: item.index === this.vm.records.length - 1,
+                    onOpen: this.onMovieClick })
+                }.padding({ left: 20, right: 20 })
+              })
+              .key((record: HistoryRecord) => record.imdbID + '-' + record.viewedAt)
+              .virtualScroll()
+          }
           ListItem() {
             Text('最近浏览优先 · 记录仅保存在本机').fontSize(12).fontColor(MovieTheme.secondary)
               .textAlign(TextAlign.Center).width('100%').padding({ left: 20, right: 20, top: 20, bottom: 26 })
@@ -104,7 +139,7 @@ export struct HistoryPage {
     .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
     .backgroundColor(MovieTheme.background)
-    .scrollBar(BarState.Off)
+    .scrollBar(this.wide ? BarState.Auto : BarState.Off)
     .sticky(StickyStyle.Header)
     .id('history-list')
   }

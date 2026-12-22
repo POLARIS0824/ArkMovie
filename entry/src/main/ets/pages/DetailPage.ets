@@ -11,6 +11,7 @@ export struct DetailPage {
   @Param movie: MovieSummary = new MovieSummary();
   @Param backTitle: string = '搜索';
   @Param scope: string = 'search';
+  @Param wide: boolean = false;
   @Local vm: DetailViewModel = new DetailViewModel(new OmdbClient(BuildProfile.OMDB_API_KEY));
   @Local expandedPlot: boolean = false;
   @Local private topInset: number = 0;
@@ -45,7 +46,7 @@ export struct DetailPage {
     Column({ space: 12 }) {
       Image(this.vm.detail?.movie.poster || this.movie.poster || $r('app.media.poster_placeholder'))
         .alt($r('app.media.poster_placeholder'))
-        .width(144).height(212).objectFit(ImageFit.Cover).borderRadius(12)
+        .width(this.wide ? 168 : 144).height(this.wide ? 248 : 212).objectFit(ImageFit.Cover).borderRadius(12)
         .backgroundColor(MovieTheme.elevated)
         .shadow({ radius: 16, color: '#25000000', offsetX: 0, offsetY: 7 })
         .geometryTransition('poster-' + this.scope + '-' + this.movie.imdbID)
@@ -136,6 +137,27 @@ export struct DetailPage {
     }.width('100%')
   }
 
+  @Builder
+  detailSections() {
+    if (this.vm.loading) {
+      Column() {
+        StatePanel({ title: '正在加载详情', message: this.movie.title, loading: true })
+      }.width('100%').height(260)
+    } else if (this.vm.error) {
+      Column() {
+        StatePanel({ title: '暂时无法加载', message: this.vm.error, actionText: '重试',
+          onAction: () => { this.vm.load(this.movie.imdbID); } })
+      }.width('100%').height(260)
+    } else if (this.vm.detail) {
+      this.plotSection(this.vm.detail)
+      if (this.vm.detail.ratings.length > 0) {
+        this.ratingSection(this.vm.detail)
+      }
+      this.informationSection(this.vm.detail)
+      Text('影片资料来自 OMDb').fontSize(11).fontColor(MovieTheme.secondary)
+    }
+  }
+
   build() {
     NavDestination() {
       Column() {
@@ -149,30 +171,28 @@ export struct DetailPage {
             .padding({ left: 0, right: 12 }).onClick(() => this.onBack()).id('detail-back')
             .accessibilityText('返回' + this.backTitle)
           Blank()
-        }.width('100%').padding({ left: 12, right: 20, top: this.topInset + 4 })
+        }.width('100%').padding({ left: this.wide ? 24 : 12, right: 20, top: this.topInset + 4 })
           .backgroundColor(MovieTheme.background)
         Scroll() {
-          Column({ space: 25 }) {
-            this.hero()
-            if (this.vm.loading) {
+          if (this.wide) {
+            Row({ space: 32 }) {
               Column() {
-                StatePanel({ title: '正在加载详情', message: this.movie.title, loading: true })
-              }.width('100%').height(260)
-            } else if (this.vm.error) {
-              Column() {
-                StatePanel({ title: '暂时无法加载', message: this.vm.error, actionText: '重试',
-                  onAction: () => { this.vm.load(this.movie.imdbID); } })
-              }.width('100%').height(260)
-            } else if (this.vm.detail) {
-              this.plotSection(this.vm.detail)
-              if (this.vm.detail.ratings.length > 0) {
-                this.ratingSection(this.vm.detail)
-              }
-              this.informationSection(this.vm.detail)
-              Text('影片资料来自 OMDb').fontSize(11).fontColor(MovieTheme.secondary)
+                this.hero()
+              }.width(340).flexShrink(0)
+              Column({ space: 25 }) {
+                this.detailSections()
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
             }
-          }.width('100%').padding({ left: 20, right: 20, bottom: 26 })
-        }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
+            .width('100%')
+            .alignItems(VerticalAlign.Top)
+            .padding({ left: 24, right: 24, top: 8, bottom: 32 })
+          } else {
+            Column({ space: 25 }) {
+              this.hero()
+              this.detailSections()
+            }.width('100%').padding({ left: 20, right: 20, bottom: 26 })
+          }
+        }.layoutWeight(1).width('100%').scrollBar(this.wide ? BarState.Auto : BarState.Off)
       }.width('100%').height('100%').backgroundColor(MovieTheme.background)
         .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP])
     }.hideTitleBar(true).backgroundColor(MovieTheme.background)
