@@ -18,9 +18,11 @@
 
 演示视频约 12 秒，展示两项界面特色：列表与详情之间的 shared element 海报转场，以及窗口缩窄时从左侧导航、双栏内容切换到底部标签栏、单列内容的大屏适配。
 
-[![操作演示视频：shared element 转场与大屏适配](docs/screenshots/demo-poster.jpg)](docs/screenshots/demo.mp4)
 
-点击封面打开演示视频 `docs/screenshots/demo.mp4`。
+
+https://github.com/user-attachments/assets/9c42e7f7-fe61-4b14-a0be-f54b0974d149
+
+
 
 ### 电脑端
 
