@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v1.1.1'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: [self-hosted, Windows, X64, arkmovie-build]
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate tag and read version
+        id: version
+        shell: powershell
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Get-Content -Raw AppScope/app.json5
+          if ($app -notmatch '"versionName"\s*:\s*"([^"]+)"') {
+            throw 'versionName not found in AppScope/app.json5'
+          }
+          $version = $Matches[1]
+          $tag = $env:RELEASE_TAG
+          if ($tag -ne "v$version") {
+            throw "Release tag '$tag' does not match versionName '$version'"
+          }
+          $utf8 = New-Object System.Text.UTF8Encoding $false
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$version`n", $utf8)
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "tag=$tag`n", $utf8)
+
+      - name: Run unit tests
+        shell: powershell
+        env:
+          ARKMOVIE_TYPESCRIPT_PATH: ${{ github.workspace }}/node_modules/typescript/lib/typescript.js
+        run: |
+          npm install --no-save --no-package-lock typescript@5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/run-tests.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare build profile
+        shell: powershell
+        run: Copy-Item entry/build-profile.example.json5 entry/build-profile.json5 -Force
+
+      - name: Build release HAP
+        shell: powershell
+        env:
+          DEVECO_SDK_HOME: D:\DevEco\command-line-tools\sdk
+        run: |
+          & 'D:\DevEco\command-line-tools\bin\ohpm.bat' install --all
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & 'D:\DevEco\command-line-tools\bin\hvigorw.bat' --mode module -p product=default -p module=entry@default -p buildMode=release assembleHap --no-daemon
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare release asset
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $source = 'entry/build/default/outputs/default/entry-default-unsigned.hap'
+          $target = "dist/ArkMovie-${{ steps.version.outputs.version }}-unsigned.hap"
+          Copy-Item -LiteralPath $source -Destination $target -Force
+          Get-Item -LiteralPath $target | Select-Object Name, Length
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArkMovie-${{ steps.version.outputs.version }}-unsigned
+          path: dist/ArkMovie-${{ steps.version.outputs.version }}-unsigned.hap
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ArkMovie ${{ steps.version.outputs.version }}
+          body: |
+            Release 只提供未签名安装包。请下载 `ArkMovie-${{ steps.version.outputs.version }}-unsigned.hap`，并按 README 的说明使用小白调试助手侧载。
+          files: dist/ArkMovie-${{ steps.version.outputs.version }}-unsigned.hap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

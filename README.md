@@ -14,9 +14,11 @@
 
 ## 界面预览
 
-以下画面截自 HarmonyOS 电脑。操作演示视频约 18 秒，记录电脑端的搜索、翻页、详情和浏览记录流程。手机比例截图通过将 ArkMovie 窗口调整为 400×800 vp 获得，界面与手机竖屏布局一致。
+以下画面截自 HarmonyOS 电脑。手机比例截图通过将 ArkMovie 窗口调整为 400×800 vp 获得，界面与手机竖屏布局一致。
 
-[![操作演示视频](docs/screenshots/demo-poster.jpg)](docs/screenshots/demo.mp4)
+演示视频约 12 秒，展示两项界面特色：列表与详情之间的 shared element 海报转场，以及窗口缩窄时从左侧导航、双栏内容切换到底部标签栏、单列内容的大屏适配。
+
+[![操作演示视频：shared element 转场与大屏适配](docs/screenshots/demo-poster.jpg)](docs/screenshots/demo.mp4)
 
 点击封面打开演示视频 `docs/screenshots/demo.mp4`。
 
@@ -74,35 +76,27 @@ ArkMovie/
 └── oh-package.json5                   # 依赖管理配置
 ```
 
-## Release 安装说明
+## 安装 Release 版本
 
-Release 提供两个安装包：
+Release 只提供未签名安装包 `ArkMovie-<version>-unsigned.hap`。请到 [GitHub Releases](https://github.com/POLARIS0824/ArkMovie/releases) 下载。安装包已经内置仓库提供的 OMDb API Key，安装后可以直接搜索，不需要再配置。
 
-- `ArkMovie-1.1.1-signed.hap`：使用开发者调试证书签名，证书绑定了开发设备的 UDID。连接这台已登记的设备后执行：
+按以下步骤使用小白调试助手侧载：
 
-  ```bash
-  hdc install ArkMovie-1.1.1-signed.hap
-  ```
+1. 在鸿蒙设备上开启开发者模式和 USB 调试，并用数据线连接电脑。
+2. 在电脑上打开小白调试助手，登录你的华为账号。
+3. 选择下载的 HAP，按提示完成签名和安装。
 
-  其他设备无法直接安装这个包：鸿蒙会校验证书、包名和 Profile 中的设备 UDID，调试 Profile 只允许已登记设备安装。
-- `ArkMovie-1.1.1-unsigned.hap`：未签名包，供其他设备自行签名安装。在 Windows 上连接设备并开启开发者模式和 USB 调试后，使用 DevEco Studio 或小白调试助手等工具登录自己的华为账号，工具会为该设备生成绑定 UDID 的调试 Profile 并完成签名安装。注意：签名私钥、`.p12` 和 Profile 不要上传到公开仓库。
-
-如果想把应用分发给没有开发环境的用户，可以按场景选择：
-
-| 场景 | 方式 | 用户安装方式 |
-| --- | --- | --- |
-| 少量同学/朋友设备（开发调试） | 把设备 UDID 加入自己的调试 Profile 后重新签名，或让用户用小白调试助手自签 | 通过 `hdc` 或调试助手安装 |
-| 班级/团队内部测试（设备数有限） | 申请发布证书和“指定设备发布”Profile，把设备 UDID 加入白名单 | 通过开发者提供的下载链接/指定设备发布流程安装；版本有效期约 90 天 |
-| 面向公众测试（最多 10000 人） | 在 AppGallery Connect 创建应用并申请发布证书、发布 Profile，使用邀请测试/公开测试 | 用户从华为应用市场测试专区或邀请链接直接安装 |
-| 正式公开发布 | 上架华为应用市场（需要实名认证、应用审核，联网应用通常还需 APP 备案） | 用户在应用市场搜索下载 |
-
-早期 v1.0.0 和 v1.0.1 中的 `entry-default-unsigned.hap` 未签名，仅支持在模拟器上运行。
+小白调试助手会为当前设备生成调试 Profile 并完成签名。
 
 ## 开始使用
 
-### 1. 配置 OMDb API Key
+### 1. 使用 OMDb API Key
 
-复制 `entry/build-profile.example.json5` 为 `entry/build-profile.json5`，后者已被 `.gitignore` 忽略。示例配置已填入项目使用的公共备用 OMDb key，可以直接构建；如果请求额度不足，可在 `buildOption.arkOptions.buildProfileFields.OMDB_API_KEY` 中换成自己的 [OMDb API](https://www.omdbapi.com/) 密钥。构建时会把密钥注入 `BuildProfile`。
+Release 安装包已经内置仓库提供的 OMDb API Key，安装后可以直接搜索。
+
+如果想从源码构建，复制 `entry/build-profile.example.json5` 为 `entry/build-profile.json5`。示例文件已填入仓库提供的 Key，可以直接构建；如果想用自己的 Key，到 [OMDb API](https://www.omdbapi.com/apikey.aspx) 申请后，把 `entry/build-profile.json5` 中 `buildOption.arkOptions.buildProfileFields.OMDB_API_KEY` 的值换成自己的 Key，再重新构建。
+
+`entry/build-profile.json5` 已被 `.gitignore` 忽略。不要把它提交到仓库，也不要公开自己的 API Key。
 
 ### 2. 安装依赖并构建
 
@@ -127,7 +121,7 @@ node tests/run-tests.cjs
 
 仪器化测试位于 `entry/src/ohosTest/ets/test/Ability.test.ets`。推送到 GitHub 后，`.github/workflows/ci.yml` 会在 GitHub Actions 上自动运行 `node tests/run-tests.cjs`。
 
-CI 目前只运行单元测试，不会自动打包或签名。自动打包需要 HarmonyOS 命令行工具和 SDK，以及签名证书/Profile；可以把 DevEco 命令行工具和签名材料配置在自托管的 Windows runner 上，再在 GitHub Actions 中调用 `hvigorw assembleHap` 和签名工具。签名材料应放在 GitHub Secrets 或 runner 本机，不要提交到仓库。
+推送 `v*` tag 或手动运行 `Release` workflow 时，自托管的 Windows runner 会执行测试、构建未签名 HAP，并把 `ArkMovie-<version>-unsigned.hap` 发布到 GitHub Release。发布前，`AppScope/app.json5` 中的 `versionName` 必须与 tag 一致，例如 `versionName: 1.1.1` 对应 tag `v1.1.1`。
 
 ## 开源协议
 
